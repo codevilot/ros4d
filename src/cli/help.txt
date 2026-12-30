@@ -1,0 +1,13 @@
+rosd --version
+rosd pack INSTALL --dds cyclone|fast [-o DIRECTORY] [--no-launch]
+rosd context add NAME [--domain N] [--rmw cyclone|fast] [--discovery localhost|subnet|system_default]
+DDS options for context add, run and launch:
+  --dds-config FILE | --dds-xml XML | --tag NAME | --no-dds-config
+rosd context list
+rosd use NAME
+rosd launch FILE | PACKAGE FILE [name:=value ...]
+rosd freeze OUTPUT.rosd FILE [name:=value ...]
+rosd launch OUTPUT.rosd
+rosd run APP [--context NAME] [--domain N] [--rmw cyclone|fast] [--discovery localhost|subnet] [-- APP_ARGS...]
+rosd run PACKAGE EXECUTABLE [--ros-args ...]
+ros2 fallback supports the same commands as rosd when enabled.
