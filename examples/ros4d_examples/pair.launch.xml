@@ -1,0 +1,8 @@
+<launch>
+  <node pkg="ros4d_examples" exec="probe" name="left" namespace="left" output="screen">
+    <param name="start" value="61"/>
+  </node>
+  <node pkg="ros4d_examples" exec="probe" name="right" namespace="right" output="screen">
+    <param name="start" value="62"/>
+  </node>
+</launch>

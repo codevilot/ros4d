@@ -1,0 +1,7 @@
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain Id="86">
+    <Discovery>
+      <Tag>robot-a</Tag>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(ros4d_bench)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+add_executable(bench bench.cpp)
+ament_target_dependencies(bench rclcpp std_msgs)
+install(TARGETS bench DESTINATION bin)
