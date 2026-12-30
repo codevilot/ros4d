@@ -1,0 +1,37 @@
+name: Local bundle checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --release --locked
+          target/release/rosd pack --help
+          python3 -B tests/staging.py
+          for script in tests/*.sh tests/*/*.sh tests/*/*/*.sh cmake/packaging/*.sh; do bash -n "$script"; done
+  jazzy:
+    runs-on: ubuntu-24.04
+    container: osrf/ros:jazzy-desktop
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake cargo libtinyxml2-dev \
+            ros-jazzy-rmw-cyclonedds-cpp ros-jazzy-rmw-fastrtps-cpp ros-jazzy-examples-rclcpp-minimal-timer \
+            ros-jazzy-intra-process-demo ros-jazzy-action-tutorials-cpp ros-jazzy-lifecycle
+      - name: Build and test
+        run: |
+          cmake -S . -B build/ci
+          cmake --build build/ci --parallel 3
+          ctest --test-dir build/ci --output-on-failure
