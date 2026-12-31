@@ -35,4 +35,9 @@ set(CPACK_PACKAGE_CONTACT "codevilot <18400730+codevilot@users.noreply.github.co
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_PRE_BUILD_SCRIPTS "${ROOT}/cmake/packaging/profile.cmake")
+if(ROS4D_PROFILE STREQUAL standard)
+  configure_file(cmake/packaging/install-ros4d.py.in "${OUT}/install-ros4d" @ONLY
+    FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+  configure_file(cmake/packaging/ros4d.sh "${OUT}/ros4d.sh" COPYONLY)
+endif()
 include(CPack)
