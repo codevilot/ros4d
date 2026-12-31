@@ -11,7 +11,7 @@ ROSS_RMW=cyclone ./cmake/packaging/pack-plan.sh "$t/events.tar.gz" examples/ros4
 tar -xzf "$t/events.tar.gz" -C "$d"
 export HOME="$t" XDG_CONFIG_HOME="$t"
 run(){
- (cd "$d"; timeout 15 strace -f -qq -s 2048 -e trace=openat -o "$t/$1.trace" ./rosd launch start.rosd --dds-config "$2") >"$t/$1.log"
+ (cd "$d"; timeout 15 strace -f -qq -s 2048 -e trace=openat -o "$t/$1.trace" ./ros4d launch start.ros4d --dds-config "$2") >"$t/$1.log"
  for n in 70 71 72; do grep -q "PASS start=$n " "$t/$1.log"; done
  [[ $(grep -c 'PASS start=72 ' "$t/$1.log") == 2 ]]
 }
@@ -33,6 +33,6 @@ tar -C "$d" -cJf "$t/small.tar.xz" .
 stat -c '%s %n' "$t"/small.*
 mkdir "$t/new"
 tar -C "$t/new" -xJf "$t/small.tar.xz"
-(cd "$t/new"; timeout 15 ./rosd launch start.rosd --domain 88) > "$t/final.log"
+(cd "$t/new"; timeout 15 ./ros4d launch start.ros4d --domain 88) > "$t/final.log"
 [[ $(grep -c 'PASS start=' "$t/final.log") == 4 ]]
 cp "$t/small.tar.xz" dist/ros4d-events-trimmed-cyclone-amd64.tar.xz

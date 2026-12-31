@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as temp:
     env = {'HOME': temp, 'PATH': '/nonexistent', 'XDG_CONFIG_HOME': temp}
     unpack(runtime, root)
     prefix = root / 'usr/lib/ros4d'
-    cli = root / 'usr/bin/rosd'
+    cli = root / 'usr/bin/ros4d'
     assert not (root / 'usr/bin/ros2').exists()
     assert not (root / 'usr/bin/ross').exists()
     assert (root / 'etc/profile.d/ros4d.sh').is_file()

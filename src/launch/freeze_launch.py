@@ -34,8 +34,8 @@ def resolve(node, context, app_dir):
 
 def freeze(prefix, output, filename, *args):
     dest = Path(output).absolute()
-    if dest.exists() or dest.suffix not in ('.rosd', '.ross'):
-        sys.exit('Choose a new output directory ending in .rosd')
+    if dest.exists() or dest.suffix not in ('.ros4d', '.rosd', '.ross'):
+        sys.exit('Choose a new output directory ending in .ros4d')
     if not Path(filename).is_file():
         if not args:
             sys.exit('Expected FILE or PACKAGE FILE')

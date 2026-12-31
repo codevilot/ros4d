@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/byte_multi_array.hpp>
 #include <unistd.h>
@@ -15,7 +16,7 @@ int main(int argc,char**argv){
  rclcpp::init(0,nullptr);
  bool tx=argc>1;
  auto n=std::make_shared<rclcpp::Node>(tx?"bench_tx":"bench_rx");
- auto q=rclcpp::QoS(1).best_effort();
+ auto q = std::getenv("ROS4D_TEST_RELIABLE") ? rclcpp::QoS(100).reliable() : rclcpp::QoS(1).best_effort();
  if(tx){
  auto p=n->create_publisher<M>("bench_bytes",q);
  for(int i=0;i<100&&!p->get_subscription_count();i++)usleep(50000);

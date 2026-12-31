@@ -16,9 +16,9 @@ tmp=$(mktemp -d)
 trap 'find "$tmp" -depth -delete' EXIT
 root=$tmp/bundle
 mkdir -p "$root/app"
-"$src/rosd" freeze "$root/start.rosd" "$@" --rmw "$kind"
-cp -a "$src"/{system,ros,run,fallback,rosd,run-plan,dds-domain} "$src/$kind" "$root/"
-for file in "$root"/start.rosd/*.argv; do
+"$src/ros4d" freeze "$root/start.ros4d" "$@" --rmw "$kind"
+cp -a "$src"/{LICENSE,system,ros,run,fallback,ros4d,rosd,run-plan,dds-domain} "$src/$kind" "$root/"
+for file in "$root"/start.ros4d/*.argv; do
  IFS= read -r -d '' app <"$file"
  [[ $app =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || exit 2
  cp "$src/app/$app" "$root/app/"

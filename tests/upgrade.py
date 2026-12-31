@@ -28,7 +28,7 @@ def verify(out, previous=None, variants=None):
         db = root / 'var/lib/dpkg'
         db.mkdir(parents=True)
         (db / 'status').touch()
-        cli = root / 'usr/bin/rosd'
+        cli = root / 'usr/bin/ros4d'
         app = root / 'usr/lib/ros4d/app'
         env = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'HOME': directory, 'LC_ALL': 'C'}
 
@@ -46,7 +46,7 @@ def verify(out, previous=None, variants=None):
             assert cli.is_symlink()
         dpkg('-i', examples, runtime)
         assert (app / 'probe').is_file()
-        assert sp.check_output([cli, '--version'], env=env, text=True).strip() == f'rosd {VERSION}'
+        assert sp.check_output([cli, '--version'], env=env, text=True).strip() == f'ros4d {VERSION}'
         dpkg('--remove', 'ros4d-examples')
         assert not (app / 'probe').exists()
         assert (app / 'tf2_echo').is_file()

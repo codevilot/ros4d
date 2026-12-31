@@ -115,14 +115,14 @@ def pack(base, args):
                     raise ValueError(f'{file.name} needs missing library {dep}')
         root.rename(out)
     for pkg, name in apps:
-        print(out / 'rosd', 'run', pkg, name, '--rmw', args.dds)
+        print(out / 'ros4d', 'run', pkg, name, '--rmw', args.dds)
 
 
-parser = argparse.ArgumentParser(prog='rosd pack', description=__doc__)
+parser = argparse.ArgumentParser(prog='ros4d pack', description=__doc__)
 parser.add_argument('--no-launch', action='store_true', help='omit Launch and its Python runtime')
 parser.add_argument('install', type=Path)
 parser.add_argument('--dds', choices=['cyclone', 'fast'], required=True)
-parser.add_argument('-o', '--output', type=Path, default=Path('rosd-bundle'))
+parser.add_argument('-o', '--output', type=Path, default=Path('ros4d-bundle'))
 try:
     pack(Path(sys.argv[1]), parser.parse_args(sys.argv[2:]))
 except (OSError, ValueError, subprocess.CalledProcessError) as error:

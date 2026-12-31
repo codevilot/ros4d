@@ -35,7 +35,7 @@ target_link_libraries(dds-domain PRIVATE tinyxml2)
 target_compile_options(dds-domain PRIVATE -Os)
 target_link_options(dds-domain PRIVATE -s)
 
-set(CLI "${OUT}/cargo/release/rosd")
+set(CLI "${OUT}/cargo/release/ros4d")
 add_custom_target(cli
   COMMAND "${CMAKE_COMMAND}" -E env --unset=MAKEFLAGS --unset=MFLAGS "RUSTFLAGS=-C target-feature=+crt-static"
     "${CARGO}" build --locked --release --target-dir "${OUT}/cargo"

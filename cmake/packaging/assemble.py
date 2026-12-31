@@ -88,11 +88,12 @@ def launch(root, prefix, bundled):
 
 
 def runtime(root, prefix, out, profile):
+    copy(ROOT / "LICENSE", root / "LICENSE")
     for name in ('app', 'fallback', 'ros', 'system', 'cyclone', 'fast'):
         (root / name).mkdir(parents=True)
-    copy(out / 'cargo/release/rosd', root / 'run')
+    copy(out / 'cargo/release/ros4d', root / 'run')
     copy(out / 'dds-domain', root / 'dds-domain')
-    for link in ('rosd', 'run-plan'):
+    for link in ('ros4d', 'rosd', 'run-plan'):
         (root / link).symlink_to('run')
     (root / 'fallback/ros2').symlink_to('../run')
     register(root / 'cyclone', 'rmw_cyclonedds_cpp')

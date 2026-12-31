@@ -1,13 +1,15 @@
-rosd --version
-rosd pack INSTALL --dds cyclone|fast [-o DIRECTORY] [--no-launch]
-rosd context add NAME [--domain N] [--rmw cyclone|fast] [--discovery localhost|subnet|system_default]
+ros4d --version
+ros4d pkg list
+ros4d pkg executables [PACKAGE]
+ros4d pack INSTALL --dds cyclone|fast [-o DIRECTORY] [--no-launch]
+ros4d context add NAME [--domain N] [--rmw cyclone|fast] [--discovery localhost|subnet|system_default]
 DDS options for context add, run and launch:
   --dds-config FILE | --dds-xml XML | --tag NAME | --no-dds-config
-rosd context list
-rosd use NAME
-rosd launch FILE | PACKAGE FILE [name:=value ...]
-rosd freeze OUTPUT.rosd FILE [name:=value ...]
-rosd launch OUTPUT.rosd
-rosd run APP [--context NAME] [--domain N] [--rmw cyclone|fast] [--discovery localhost|subnet] [-- APP_ARGS...]
-rosd run PACKAGE EXECUTABLE [--ros-args ...]
-ros2 fallback supports the same commands as rosd when enabled.
+ros4d context list
+ros4d use NAME
+ros4d launch FILE | PACKAGE FILE [name:=value ...]
+ros4d freeze OUTPUT.ros4d FILE [name:=value ...]
+ros4d launch OUTPUT.ros4d
+ros4d run APP [--context NAME] [--domain N] [--rmw cyclone|fast] [--discovery localhost|subnet] [-- APP_ARGS...]
+ros4d run PACKAGE EXECUTABLE [--ros-args ...]
+ros2 fallback supports the same commands as ros4d when enabled.

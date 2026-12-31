@@ -24,14 +24,14 @@ unset CYCLONEDDS_URI ROS_STATIC_PEERS ROS_LOCALHOST_ONLY FASTDDS_DEFAULT_PROFILE
 export ROS_DOMAIN_ID=$domain ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 
 check_compare(){
-  r=(env -i HOME="$tmp" PATH=/usr/bin:/bin BENCH_DOMAIN_ID=83 "$bundle/rosd")
+  r=(env -i HOME="$tmp" PATH=/usr/bin:/bin BENCH_DOMAIN_ID=83 "$bundle/ros4d")
   check(){
    local label=$1 rc=0; shift
    python3 tests/compatibility/bounded.py "$@" >"$tmp/check" 2>&1 || rc=$?
    echo "[$label] exit=$rc"
    grep -E 'ERROR|Error:|WARN|finished|I heard|Loaded component|successful|value is:|frustrated|No module|No executable|Unknown|Missing app|active |PASS' "$tmp/check" |head -3 || head -2 "$tmp/check"
   }
-  for side in ${SIDES-jazzy rosd}; do
+  for side in ${SIDES-jazzy ros4d}; do
    if [[ $side == jazzy ]];then launch=(ros2 launch); run=("$p"/lib/rclcpp_components/component_container); else launch=("${r[@]}" launch);run=("${r[@]}" run component_container); fi
    check "$side talker listener" "${launch[@]}" demo_nodes_cpp talker_listener_launch.py
    check "$side composable launch" "${launch[@]}" "$p"/share/composition/launch/composition_demo_launch.py
@@ -59,8 +59,8 @@ check_compare(){
 check_inventory(){
   echo 'ROS Jazzy'
   ros2 launch tests/compatibility/imports.launch.py
-  echo 'rosd'
-  env -i HOME="$tmp" PATH=/usr/bin:/bin "$bundle/rosd" launch tests/compatibility/imports.launch.py --domain 85
+  echo 'ros4d'
+  env -i HOME="$tmp" PATH=/usr/bin:/bin "$bundle/ros4d" launch tests/compatibility/imports.launch.py --domain 85
   echo 'C++ typesupport absent'
   for f in "$p"/lib/lib*__rosidl_typesupport_cpp.so; do
    [[ -f "$bundle"/ros/${f##*/} ]] || basename "$f" |sed -e 's/^lib//' -e 's/__rosidl_typesupport_cpp.so//'
@@ -75,7 +75,7 @@ check_inventory(){
 check_overlay(){
   cp -a "$bundle" "$tmp/bundle"
   d=$tmp/bundle
-  r=(env -i HOME="$tmp" PATH=/usr/bin:/bin BENCH_DOMAIN_ID=84 "$d/rosd")
+  r=(env -i HOME="$tmp" PATH=/usr/bin:/bin BENCH_DOMAIN_ID=84 "$d/ros4d")
   du -sb "$d"
   mkdir -p "$d/ros/share/demo_nodes_cpp/launch"
   cp "$p/share/demo_nodes_cpp/launch/topics/talker_listener_launch.py" "$d/ros/share/demo_nodes_cpp/launch/"
@@ -106,7 +106,7 @@ check_robot(){
   cp "$p"/lib/robot_state_publisher/robot_state_publisher "$tmp/bundle/app/"
   echo '<robot name="test"><link name="base_link"/></robot>' > "$tmp/demo.urdf"
   python3 tests/compatibility/bounded.py ros2 run robot_state_publisher robot_state_publisher "$tmp/demo.urdf" || :
-  python3 tests/compatibility/bounded.py env -i PATH=/usr/bin:/bin HOME="$tmp" BENCH_DOMAIN_ID=88 "$tmp/bundle/rosd" run robot_state_publisher "$tmp/demo.urdf" || :
+  python3 tests/compatibility/bounded.py env -i PATH=/usr/bin:/bin HOME="$tmp" BENCH_DOMAIN_ID=88 "$tmp/bundle/ros4d" run robot_state_publisher "$tmp/demo.urdf" || :
   d=$tmp/bundle/ros
   idx=share/ament_index/resource_index
   key=urdf_parser_plugin__pluginlib__plugin
@@ -117,7 +117,7 @@ check_robot(){
   cp "$p/share/urdf/"*.xml "$d/share/urdf/"
   touch "$d/$idx/packages/urdf" "$d/$idx/packages/urdf_parser_plugin"
   du -sb "$tmp/bundle"
-  python3 tests/compatibility/bounded.py env -i PATH=/usr/bin:/bin HOME="$tmp" BENCH_DOMAIN_ID=88 "$tmp/bundle/rosd" run robot_state_publisher "$tmp/demo.urdf" || :
+  python3 tests/compatibility/bounded.py env -i PATH=/usr/bin:/bin HOME="$tmp" BENCH_DOMAIN_ID=88 "$tmp/bundle/ros4d" run robot_state_publisher "$tmp/demo.urdf" || :
 }
 
 check_"$1"

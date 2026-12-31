@@ -20,7 +20,7 @@ class Integration(unittest.TestCase):
         self.env = dict(HOME=tmp.name, XDG_CONFIG_HOME=tmp.name, PATH='/usr/bin:/bin')
 
     def call(self, *args, expected=0, timeout=12):
-        proc = sp.run([BUNDLE / 'rosd', *args], env=self.env, stdout=sp.PIPE,
+        proc = sp.run([BUNDLE / 'ros4d', *args], env=self.env, stdout=sp.PIPE,
                       stderr=sp.STDOUT, text=True, timeout=timeout)
         self.assertEqual(proc.returncode, expected, proc.stdout)
         return proc.stdout
@@ -28,7 +28,7 @@ class Integration(unittest.TestCase):
     @contextmanager
     def node(self, *args):
         with tempfile.TemporaryFile() as log:
-            proc = sp.Popen([BUNDLE / 'rosd', 'run', *args], env=self.env,
+            proc = sp.Popen([BUNDLE / 'ros4d', 'run', *args], env=self.env,
                             stdout=log, stderr=sp.STDOUT)
             try:
                 time.sleep(0.65)

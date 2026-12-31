@@ -33,7 +33,7 @@ for profile in min core cpp; do
  for variant in original noshm local; do
   d="$t/$profile-$variant"
   mkdir "$d"
-  cp -a "$src"/{app,ros,cyclone,system,run,rosd} "$d/"
+  cp -a "$src"/{app,ros,cyclone,system,run,ros4d} "$d/"
   if [[ $variant != original ]]; then
    ssl=ON
    if [[ $variant == local ]];then
@@ -78,5 +78,5 @@ export TEST_RMWS=cyclone
 {
   python3 tests/integration.py "$t/core-local" Integration.test_examples
   python3 tests/integration.py "$t/cpp-local" Integration.test_runtime
-  "$t/cpp-local/rosd" run probe --domain 86 --rmw cyclone -- --ros-args -p start:=41
+  "$t/cpp-local/ros4d" run probe --domain 86 --rmw cyclone -- --ros-args -p start:=41
 } 2>&1 |tee tests/benchmarks/experiments/extra.log

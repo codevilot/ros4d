@@ -19,7 +19,7 @@ CMakeUserPresets.json
 /portable/
 /portable-*/
 /dist/
-/rosd
+/ros4d
 /ross
 /run-plan
 /run-portable
@@ -27,7 +27,7 @@ CMakeUserPresets.json
 *.tar.gz
 *.tar.xz
 *.tgz
-*.rosd/
+*.ros4d/
 *.ross/
 
 # Runtime and test output
@@ -58,4 +58,8 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+/ros4d-bundle/
+
+/rosd
 /rosd-bundle/
+*.rosd/

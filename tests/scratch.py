@@ -34,7 +34,7 @@ def check(bundle):
                                     '--read-only', '--network', 'none', '--tmpfs', '/tmp:mode=1777',
                                     '--user', '1000:1000', '-e', 'HOME=/tmp', '-e', 'PATH=/nonexistent',
                                     '--mount', f'type=bind,src={bundle},dst=/bundle,readonly',
-                                    image, '/bundle/rosd', *command, '--rmw', kind, '--domain', '80',
+                                    image, '/bundle/ros4d', *command, '--rmw', kind, '--domain', '80',
                                     timeout=40).decode()
                 except (sp.TimeoutExpired, sp.CalledProcessError) as error:
                     sp.run(['docker', 'rm', '-f', name], capture_output=True)

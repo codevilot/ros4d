@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
+mod packages;
 mod profile;
 use profile::{save, Profile};
 #[path = "../launch/plan.rs"]
@@ -53,11 +54,11 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
         "XDG_CONFIG_HOME",
         &format!("{}/.config", setting("HOME", "/tmp")),
     ));
-    let cfg = if cfg.join("ross").is_dir() && !cfg.join("rosd").exists() {
-        cfg.join("ross")
-    } else {
-        cfg.join("rosd")
-    };
+    let cfg = ["ros4d", "rosd", "ross"]
+        .into_iter()
+        .map(|name| cfg.join(name))
+        .find(|dir| dir.is_dir())
+        .unwrap_or_else(|| cfg.join("ros4d"));
     let current_path = cfg.join("current");
     let mut current = fs::read_to_string(&current_path)
         .unwrap_or_default()
@@ -67,6 +68,7 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
     let mode = it.next().unwrap_or("");
     let mut add = false;
     let app = match mode {
+        "pkg" => return packages::list(base, &args[1..]),
         "pack" => {
             return Err(Command::new("/usr/bin/python3")
                 .args(["-I", "-B", "-c", include_str!("pack.py")])
@@ -147,14 +149,14 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
             }
         }
         "--version" => {
-            println!("rosd {}", env!("CARGO_PKG_VERSION"));
+            println!("ros4d {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
         "" | "--help" => {
             print!("{}", include_str!("help.txt"));
             return Ok(());
         }
-        _ => return Err("Unknown command, see rosd --help".into()),
+        _ => return Err("Unknown command, see ros4d --help".into()),
     };
     check_name(app)?;
     let (mut id, mut middleware, mut discovery, mut source) = (None, None, None, None);
@@ -259,12 +261,12 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
     if app == "launch" {
         if mode == "freeze" {
             if rest.len() < 2 {
-                return Err("Expected OUTPUT.rosd and a launch file".into());
+                return Err("Expected OUTPUT.ros4d and a launch file".into());
             }
             rest.insert(0, "--freeze");
         } else if rest
             .first()
-            .is_some_and(|s| s.ends_with(".rosd") || s.ends_with(".ross"))
+            .is_some_and(|s| s.ends_with(".ros4d") || s.ends_with(".rosd") || s.ends_with(".ross"))
         {
             if rest.len() != 1 {
                 return Err("Launch arguments are fixed at freeze time".into());

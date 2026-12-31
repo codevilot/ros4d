@@ -32,7 +32,7 @@ assert (runtime / 'launch').exists() == (profile != 'minimal')
 assert not (bundle / 'ross').exists()
 with tempfile.TemporaryDirectory() as home:
     env = {'PATH': '/nonexistent', 'HOME': home}
-    for name in ('rosd', 'fallback/ros2'):
+    for name in ('ros4d', 'fallback/ros2'):
         subprocess.run([runtime / name, '--help'], env=env, check=True)
     if profile != 'minimal':
         for kind in ('cyclone', 'fast'):

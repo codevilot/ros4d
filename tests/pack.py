@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 build = Path(sys.argv[1]).resolve()
-cli = build / 'portable/rosd'
+cli = build / 'portable/ros4d'
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp)
     env = {'PATH': '/nonexistent', 'HOME': tmp}
@@ -37,14 +37,16 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not (slim / other).exists()
         shutil.rmtree(source)
         (home / kind).unlink()
-        output = subprocess.check_output([slim / 'rosd', 'run', 'probe', '--domain', '82'],
+        output = subprocess.check_output([slim / 'ros4d', 'run', 'probe', '--domain', '82'],
                                          env=env, text=True, timeout=15)
         assert 'PASS start=40 Reading=41 workers=2' in output, output
         assert not (out / other).exists()
+        assert (out / "LICENSE").read_bytes() == (build / "runtime/LICENSE").read_bytes()
+        assert (out / "rosd").samefile(out / "ros4d")
         assert not (out / 'app/bench').exists()
         for mode, arg, value in [('run', 'probe', 40), ('launch', 'demo.launch.py', 42)]:
             result = subprocess.check_output(
-                [out / 'rosd', mode, 'ros4d_examples', arg, '--domain', '82'],
+                [out / 'ros4d', mode, 'ros4d_examples', arg, '--domain', '82'],
                 env=env, text=True, stderr=subprocess.STDOUT, timeout=20)
             assert f'PASS start={value} Reading={value+1} workers=2' in result, result
             assert '[ERROR]' not in result, result

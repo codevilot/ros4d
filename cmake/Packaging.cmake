@@ -2,6 +2,7 @@ install(DIRECTORY "${OUT}/runtime/" DESTINATION lib/ros4d USE_SOURCE_PERMISSIONS
 install(CODE [[
   set(bin "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin")
   file(MAKE_DIRECTORY "${bin}")
+  file(CREATE_LINK "../lib/ros4d/run" "${bin}/ros4d" SYMBOLIC)
   file(CREATE_LINK "../lib/ros4d/run" "${bin}/rosd" SYMBOLIC)
 ]] COMPONENT runtime)
 install(FILES "${ROOT}/cmake/packaging/ros4d.sh" DESTINATION etc/profile.d COMPONENT runtime)
@@ -30,7 +31,7 @@ set(CPACK_DEBIAN_EXAMPLES_PACKAGE_DEPENDS
 if(ROS4D_PROFILE STREQUAL lean)
   set(CPACK_DEBIAN_RUNTIME_PACKAGE_DEPENDS python3.12)
 endif()
-set(CPACK_PACKAGE_CONTACT "ROS4D maintainers")
+set(CPACK_PACKAGE_CONTACT "codevilot <18400730+codevilot@users.noreply.github.com>")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_PRE_BUILD_SCRIPTS "${ROOT}/cmake/packaging/profile.cmake")
