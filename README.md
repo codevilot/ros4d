@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/codevilot/ros4d/actions/workflows/checks.yml/badge.svg)](https://github.com/codevilot/ros4d/actions/workflows/checks.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[한국어](README.ko.md) · [Package a workspace](docs/quickstart.md) · [Security](SECURITY.md)
+[Quickstart](docs/quickstart.md) · [Build](docs/build.md) · [Packaging](docs/pack.md) · [Launch and DDS](docs/launch.md) · [Compatibility](docs/compatibility.md) · [Security](SECURITY.md) · [한국어](README.ko.md)
 
 Run ROS 2 Jazzy C++ nodes on a Linux machine without installing ROS there. ROS4D packages your existing colcon install tree with a loader, runtime libraries and one DDS backend. Copy the directory to the target and run it directly.
 
@@ -31,6 +31,31 @@ build/robot/ros4d run ros4d_examples probe --rmw cyclone
 
 Look for `PASS start=40 Reading=41 workers=2`. Transfer **all of build/robot** with symlinks preserved. The launcher alone cannot run the node.
 
+## Choose what to install
+
+After a standard build, run the English installer on the build machine. It always includes the C++ runtime. Choose Cyclone DDS, Fast DDS or both, then choose Launch support and optional examples.
+
+```bash
+# Preview the selection and size without installing
+build/release/install-ros4d --dry-run
+
+# Build a custom DEB using the menu
+build/release/install-ros4d
+
+# Build and install on this machine with APT
+build/release/install-ros4d --install
+```
+
+To skip the menu, specify `--dds cyclone|fast|both`. Launch defaults to `none`. Use `--launch host` for system Python 3.12 or `--launch bundled` for a self-contained Launch runtime. Add `--examples` to include the example nodes.
+
+```bash
+build/release/install-ros4d --dds cyclone --launch none -o build/robot.deb
+# Copy robot.deb to the target, then run there
+sudo apt install ./robot.deb
+```
+
+The installer writes a new file under `build/release/custom/` unless you supply `-o`. It never overwrites an existing file. Run it as your usual user. Only the APT step needs elevated privileges. APT may ask for confirmation. The menu belongs to the installer, so installing an existing DEB uses its fixed selection. The custom package conflicts with the stock profiles and separate examples package. Review installed packages before switching.
+
 ## Deploy your workspace
 
 Start with a trusted Jazzy C++ workspace built using `colcon build`. Use the absolute path to the ROS4D CLI or keep it on PATH. Choose a new directory for each bundle.
@@ -42,9 +67,21 @@ ros4d pack ./install --dds fast -o robot
 ./robot/ros4d run my_robot controller --rmw fast --domain 31
 ```
 
-Replace the last two names with a package and executable from the listing. Launch files installed under the package share directory can be run with `./robot/ros4d launch my_robot bringup.launch.py --rmw fast`.
+Replace the package and executable names with a package and executable from the listing. Launch files installed under the package share directory can be run with `./robot/ros4d launch my_robot bringup.launch.py --rmw fast`.
 
 Discovery defaults to localhost and domain 108. For peers on a trusted network, select `--discovery subnet`, match the domain, and check message types and QoS. Local tests cover bidirectional service calls with stock Jazzy on each matching backend. Cross-vendor and multi-machine communication remain unverified.
+
+## Share one runtime across applications
+
+If the target already has a compatible ROS4D runtime, use `--shared` to ship only the application, workspace libraries and package resources. Run these commands after building the example above.
+
+```bash
+ros4d pack build/release/fixtures --shared --dds cyclone -o build/probe-app
+ros4d --bundle build/probe-app check
+ros4d --bundle build/probe-app run ros4d_examples probe
+```
+
+Copy the entire probe-app directory to the target. Use the target's ROS4D command to launch it. [Shared runtime deployment](docs/pack.md#share-a-runtime) explains external libraries, plugins and version checks. Omit `--shared` for a standalone directory.
 
 ## Measured bundle sizes
 

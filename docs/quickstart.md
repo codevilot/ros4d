@@ -2,7 +2,7 @@
 
 Run ROS 2 Jazzy C++ nodes on Linux x86-64 without installing ROS on the target. Build on Ubuntu 24.04 with Jazzy Desktop, both Cyclone DDS and Fast DDS RMW packages, colcon, CMake, a C++17 compiler, Rust stable, Cargo, Python 3.12, binutils and libtinyxml2-dev. See [build details](build.md) for the example dependencies.
 
-From the repository root, build the runtime and an independent colcon install tree.
+For custom runtime installation, see [the installer guide](pack.md). For application deployment, start from the repository root and build the runtime and an independent colcon install tree.
 
 ```bash
 cmake -S . -B build/release

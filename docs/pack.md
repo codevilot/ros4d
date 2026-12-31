@@ -1,41 +1,116 @@
-# 기존 C++ 노드 배포
+# Package ROS4D for deployment
 
-Ubuntu 24.04 amd64에서 Jazzy로 빌드한 신뢰할 수 있는 워크스페이스를 사용한다. 패키징에는 빌드 머신의 /usr/bin/python3과 binutils가 필요하다. 대상 머신에는 번들 전체를 복사한다.
+[한국어](ko/pack.md) · [Build requirements](build.md) · [Launch plans](launch.md)
 
-저장소 루트에서 시작하는 예시다. 실제 프로젝트에서는 install 경로를 해당 워크스페이스의 경로로 교체한다.
+Choose the output that matches the target.
+
+| Goal | Tool | Output |
+|---|---|---|
+| Install a reusable ROS4D runtime on Ubuntu | `install-ros4d` | A DEB with selected runtime features |
+| Ship C++ nodes from an existing workspace | `ros4d pack` | A directory containing nodes and one DDS backend |
+| Share a target runtime between several applications | `ros4d pack --shared` | Application files and a runtime requirements file |
+| Run a fixed launch sequence without Python | `pack-plan.sh` | An archive with the selected nodes and plan |
+
+## Select an installation profile
+
+Start with a [standard build](build.md). The installer runs on the build machine and requires Python 3 and dpkg-deb. Preview the English menu without saving a file or installing packages.
 
 ```bash
-cmake -S . -B build/release
-cmake --build build/release --parallel 3
-source /opt/ros/jazzy/setup.bash
-colcon build --base-paths examples/ros4d_examples --cmake-args -DCMAKE_BUILD_TYPE=Release
+build/release/install-ros4d --dry-run
+```
+
+The C++ runtime is always included. Choose the DDS backend, Launch support and examples. The menu shows the estimated payload before confirmation. Host dependencies and disk allocation can increase the installed size.
+
+| Option | Choices | Default |
+|---|---|---|
+| `--dds` | `cyclone`, `fast`, `both` | Interactive menu, first choice Cyclone DDS |
+| `--launch` | `none`, `host`, `bundled` | `none` |
+| `--examples` | Include example nodes if built | Off |
+| `-o` | New path ending in .deb | Generated name in the build's custom directory |
+| `--install` | Invoke APT on this machine after building | Off |
+
+Run the installer as a regular user. Supplying `--dds` skips the menu. APT can still request confirmation or administrator privileges. The host option requires Python 3.12 on the target. The bundled option includes Python for Launch.
+
+```bash
+# Build a DEB interactively
+build/release/install-ros4d
+
+# Build a different configuration without prompts
+build/release/install-ros4d --dds fast --launch bundled --examples -o build/robot.deb
+```
+
+Copy the DEB to the target. To install the second example and check its contents, run the following in the directory containing the file.
+
+```bash
+sudo apt install ./robot.deb
+ros4d pkg executables ros4d_examples
+ros4d run ros4d_examples probe --rmw fast
+```
+
+The package name is `ros4d-custom`. A DEB contains a fixed selection. Rebuild with a fresh output name to change it. Stock runtime profiles and the separate examples package conflict with this package. The installer uses APT with `--no-remove` and refuses to remove conflicting packages automatically.
+
+## Bundle an application
+
+Use a trusted Jazzy install tree. Packaging requires /usr/bin/python3 and binutils on the build machine. From the repository root, follow the [colcon quickstart](quickstart.md) to build the sample workspace. For a real workspace, replace ./install with its install directory.
+
+```bash
 build/release/portable/ros4d pack ./install --dds cyclone -o build/robot
 build/robot/ros4d run ros4d_examples probe --rmw cyclone
 build/robot/ros4d launch ros4d_examples demo.launch.py --rmw cyclone
 tar -C build/robot -czf build/robot.tar.gz .
 ```
 
-Fast DDS만 넣고 Launch를 생략하려면 다음 명령을 쓴다.
+Skip the first command if the quickstart already created build/robot. Expect `PASS start=40 Reading=41 workers=2` for the probe and start=42 for Launch. Copy the entire directory or extract the archive on the target. Preserve symlinks.
 
 ```bash
 build/release/portable/ros4d pack ./install --dds fast --no-launch -o build/robot-fast
 build/robot-fast/ros4d run ros4d_examples probe --rmw fast
 ```
 
-- 기본 출력은 ./ros4d-bundle이다. 기존 경로를 덮어쓰지 않는다. 다른 DDS를 쓰려면 원래 빌드에서 새로 묶는다.
-- standard는 Launch용 Python을 포함한다. lean에서 Launch를 사용하려면 대상에 Python 3.12가 필요하다. minimal은 pack을 지원하지 않는다.
-- isolated와 merged 설치 모두 lib/패키지명 아래의 ELF 실행 파일, lib 바로 아래의 공유 라이브러리, ament 인덱스, 패키지 share 자료를 수집한다. 파일 심볼릭 링크는 실제 내용을 복사한다. 같은 이름의 실행 파일이나 라이브러리는 충돌한다.
-- 설치 트리 전체를 대상으로 한다. 설정 파일, 개인 경로와 인증 정보가 들어가지 않았는지 확인한다. 개발용 CMake 파일과 환경 설정 훅 일부는 제외한다.
-- 외부 라이브러리는 자동 수집하지 않는다. 누락된 DT_NEEDED 항목이 있으면 해당 라이브러리를 워크스페이스 lib에 설치하고 다시 묶는다. ABI, RPATH, dlopen 플러그인, 장치 접근은 실제 대상에서 따로 확인한다. Python 노드는 지원하지 않는다.
-- 성공 시 probe는 PASS start=40 Reading=41 workers=2를 출력한다. Launch 기본값은 start=42다. 대상에서 기존 컨텍스트가 다른 DDS를 지정했다면 --rmw를 명시한다.
+The default output is ./ros4d-bundle. Existing paths are never overwritten. Use a new output for each backend. The standard profile bundles Python for Launch. Lean uses host Python 3.12. Minimal cannot pack applications.
 
-## 0.1.0 로컬 실측
+### What the packer collects
 
-Ubuntu 24.04 amd64, Jazzy, standard에서 ros4d_examples 하나를 Release로 빌드했다. CMake가 설치한 fixtures를 사용했다. 아래는 du -sb로 측정한 디렉터리 크기다. MB는 1,000,000바이트다.
+- Both isolated and merged installs are supported. The packer collects ELF executables in `lib/<package>`, shared libraries directly under lib, ament index entries and package share files. It copies file symlink targets and rejects conflicting names.
+- All packages in the install tree are considered. Some development files and environment hooks are excluded. Review credentials, configuration files and private paths before distribution.
+- Add missing DT_NEEDED libraries to the workspace lib directory and repack. Verify ABI, RPATH, dynamically loaded plugins and device access on the target. Python nodes are unsupported.
 
-| DDS | Launch 포함 | --no-launch |
+### Reproduce the size measurements
+
+Run `python3 tests/measure-bundles.py build/release --scratch` with local Docker. The test uses the CMake-installed example and checks all four bundles in an empty container. These figures use `du -sb` and decimal MB on Ubuntu 24.04 amd64.
+
+| DDS | With Launch | Run only |
 |---|---:|---:|
 | Cyclone DDS | 44.07 MB | 29.04 MB |
 | Fast DDS | 54.22 MB | 39.18 MB |
 
-네 디렉터리 모두 빈 Docker 컨테이너에서 probe를 실행했다. Launch 포함 구성은 demo.launch.py도 실행했다. 같은 조건으로 확인하려면 저장소 루트에서 `python3 tests/measure-bundles.py build/release --scratch`을 실행한다. 이 테스트는 ros4d_examples 전용이다.
+
+## Share a runtime
+
+Install a runtime that supports `--bundle` once on the target. The packer and runtime must have the same ROS4D version, architecture and compatible Jazzy ABI. Use the same build on both machines if possible. The target must provide the requested DDS backend. A minimal benchmark installation cannot host an application.
+
+```bash
+# Build machine
+ros4d pack ./install --shared --dds cyclone -o robot-app
+
+# Target machine, after copying robot-app
+ros4d --bundle robot-app pkg executables
+ros4d --bundle robot-app check
+ros4d --bundle robot-app run my_robot controller
+ros4d --bundle robot-app launch my_robot bringup.launch.py
+```
+
+Replace the package and executable names with entries from the listing. The application directory contains app/, ros/ and ros4d.shared. No runtime files are downloaded or copied. A shared bundle fixes its DDS backend. Explicitly selecting another backend fails. If an existing context contains Cyclone XML, pass `--no-dds-config` when running Fast DDS.
+
+Shared mode keeps workspace libraries. It reports missing direct link dependencies at pack time and defers resolving them to the target. The loader uses the DDS, application, runtime and system library directories, then the supplied library directories, then its normal system search. ELF RPATH and RUNPATH can affect resolution. ROS4D replaces inherited LD_LIBRARY_PATH. Use trusted absolute paths only.
+
+```bash
+# Declare a plugin loaded with dlopen. Repeat --require-lib for other plugins.
+ros4d pack ./install --shared --dds cyclone --require-lib libvendor.so -o vendor-app
+ros4d --bundle vendor-app --lib-dir /opt/vendor/lib check
+ros4d --bundle vendor-app --lib-dir /opt/vendor/lib run my_robot controller
+```
+
+Repeat `--lib-dir` before the command to add multiple directories. The paths apply to that invocation only. The target check invokes the bundled dynamic loader on the application, workspace libraries and declared plugins. Declared plugin files must be in a bundle directory, an explicit library directory, /usr/lib/x86_64-linux-gnu or /usr/lib. Use an explicit directory for other locations.
+
+Check only trusted bundles. A successful check cannot prove ABI compatibility, discover arbitrary runtime plugins or confirm device access. Run a functional test on the target. Shared mode supports dynamic Launch with a Launch-capable runtime unless packaged with `--no-launch`. Frozen plans still require the standalone workflow.
