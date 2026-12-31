@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/codevilot/ros4d/actions/workflows/checks.yml/badge.svg)](https://github.com/codevilot/ros4d/actions/workflows/checks.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[Quickstart](docs/quickstart.md) · [Build](docs/build.md) · [Packaging](docs/pack.md) · [Launch and DDS](docs/launch.md) · [Compatibility](docs/compatibility.md) · [Security](SECURITY.md) · [한국어](README.ko.md)
+[Installation](docs/install.md) · [Quickstart](docs/quickstart.md) · [Build](docs/build.md) · [Packaging](docs/pack.md) · [Launch and DDS](docs/launch.md) · [Compatibility](docs/compatibility.md) · [Security](SECURITY.md) · [한국어](README.ko.md)
 
 Run ROS 2 Jazzy C++ nodes on a Linux machine without installing ROS there. ROS4D packages your existing colcon install tree with a loader, runtime libraries and one DDS backend. Copy the directory to the target and run it directly.
 
@@ -14,6 +14,33 @@ flowchart LR
   B -->|ros4d pack| C["Bundle with one DDS backend"]
   C -->|copy directory| D["Robot running ros4d run"]
   D <-->|DDS| E["ROS 2 workstation"]
+```
+
+## Get started
+
+On Ubuntu 24.04 amd64, clone the repository with an account that has read access. If the correct account is already active in gh, skip the login command. See [installation](docs/install.md) for private HTTPS authentication and troubleshooting.
+
+```bash
+sudo apt update && sudo apt install git gh
+gh auth login --hostname github.com --git-protocol https --web
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' clone https://github.com/codevilot/ros4d.git
+cd ros4d
+```
+
+**Run without a build** using the private [v0.1.0 preview](https://github.com/codevilot/ros4d/releases/tag/v0.1.0). From a fresh clone, download and register the signed local APT snapshot. Repeat for each new release. For an offline robot, follow the [transfer instructions](docs/install.md#install-a-prebuilt-release).
+
+```bash
+git switch --detach v0.1.0
+./cmake/packaging/get-release.sh apt
+sudo apt install ros4d ros4d-examples
+ros4d run ros4d_examples probe --rmw cyclone
+```
+
+**Build from source** with one dependency setup command. This installs Jazzy Desktop and the build tools. Review changes first with `--dry-run`.
+
+```bash
+./cmake/packaging/install-build-deps.sh
+export RUSTUP_TOOLCHAIN=1.90.0
 ```
 
 ## Try a working example

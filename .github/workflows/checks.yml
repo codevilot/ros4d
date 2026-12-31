@@ -27,7 +27,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates libtinyxml2-dev \
+          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates libtinyxml2-dev apt-utils gnupg \
             ros-jazzy-rmw-cyclonedds-cpp ros-jazzy-rmw-fastrtps-cpp ros-jazzy-examples-rclcpp-minimal-timer \
             ros-jazzy-intra-process-demo ros-jazzy-action-tutorials-cpp ros-jazzy-lifecycle
       - name: Install Rust with Cargo.lock v4 support
@@ -49,3 +49,4 @@ jobs:
           python3 tests/measure-bundles.py build/ci
           (cd build/ci && cpack -G DEB)
           python3 tests/deb.py build/ci "$(build/ci/portable/ros4d --version | cut -d' ' -f2)"
+          bash tests/apt.sh build/ci

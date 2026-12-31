@@ -1,5 +1,7 @@
 # Build and test ROS4D
 
+[Clone the repository and install dependencies](install.md) before following this guide.
+
 [한국어](ko/build.md) · [Package an application](pack.md) · [Release checklist](release.md)
 
 Run the commands below from the repository root on Ubuntu 24.04 amd64. The build host needs ROS 2 Jazzy. The target runs the resulting bundle.

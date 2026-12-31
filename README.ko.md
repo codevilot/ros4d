@@ -8,6 +8,35 @@ Ubuntu 24.04 x86-64에서 ROS 2 Jazzy C++ 노드와 실행에 필요한 라이�
 
 현재 0.1.0은 개발자 프리뷰다. 원격 apt 저장소와 공개 릴리스는 없다.
 
+## 처음 설치하기
+
+Ubuntu 24.04 amd64에서 저장소 읽기 권한이 있는 계정으로 인증한다. 이미 gh에 로그인했다면 인증 단계는 생략한다.
+
+```bash
+sudo apt update && sudo apt install git gh
+gh auth login --hostname github.com --git-protocol https --web
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' clone https://github.com/codevilot/ros4d.git
+cd ros4d
+```
+
+**빌드 없이 실행**하려면 새로 복제한 저장소에서 [비공개 프리릴리스](https://github.com/codevilot/ros4d/releases/tag/v0.1.0)의 서명된 로컬 APT 저장소를 등록한다. 새 버전마다 다시 등록해야 한다. [오프라인 로봇 설치 방법](docs/install.md#install-a-prebuilt-release)
+
+```bash
+git switch --detach v0.1.0
+./cmake/packaging/get-release.sh apt
+sudo apt install ros4d ros4d-examples
+ros4d run ros4d_examples probe --rmw cyclone
+```
+
+**소스에서 빌드**하려면 main 브랜치에서 아래 명령을 실행한다.
+
+```bash
+./cmake/packaging/install-build-deps.sh
+export RUSTUP_TOOLCHAIN=1.90.0
+```
+
+의존성 설치 스크립트는 빌드 PC에 Jazzy Desktop과 빌드 도구를 설치한다. `--dry-run`으로 먼저 확인할 수 있다. [설치 상세 안내](docs/install.md)
+
 ## 로컬에서 시작하기
 
 빌드 머신에는 Jazzy 개발 환경과 [빌드 도구](docs/ko/build.md)가 필요하다. 저장소 루트에서 실행한다.
