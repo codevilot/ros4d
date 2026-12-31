@@ -1,6 +1,6 @@
 # Contributing to ROS4D
 
-The project is in local preview. External submissions are on hold until the project license and maintainer contact are confirmed.
+ROS4D uses the Apache License 2.0. Keep changes focused, add a regression test for behavior changes and submit only material you are authorized to share.
 
 Build on Ubuntu 24.04 amd64 with ROS 2 Jazzy. Follow the [quickstart](docs/quickstart.md) and run the following from the source root.
 

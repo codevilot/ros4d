@@ -1,62 +1,73 @@
-# ROS4D
-[English quickstart](docs/quickstart.md) · [기존 패키지 배포](docs/pack.md)
+# ROS4D · ROS for Deployment
 
+[![CI](https://github.com/codevilot/ros4d/actions/workflows/checks.yml/badge.svg)](https://github.com/codevilot/ros4d/actions/workflows/checks.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[한국어](README.ko.md) · [Package a workspace](docs/quickstart.md) · [Security](SECURITY.md)
 
-Ubuntu 24.04 x86-64에서 ROS 2 Jazzy C++ 노드와 실행에 필요한 라이브러리를 묶는다. 대상 호스트에 ROS 전체를 설치하지 않고도 번들에 포함한 노드를 실행할 수 있다. Cyclone DDS와 Fast DDS를 지원한다.
+Run ROS 2 Jazzy C++ nodes on a Linux machine without installing ROS there. ROS4D packages your existing colcon install tree with a loader, runtime libraries and one DDS backend. Copy the directory to the target and run it directly.
 
-현재 0.1.0은 로컬 검증용이다. 원격 apt 저장소와 공개 릴리스는 없다.
+**0.1.0 developer preview** for Ubuntu 24.04 x86-64. Build with ROS installed. The target needs no Docker daemon, ROS setup script or development SDK.
 
-## 로컬에서 시작하기
+```mermaid
+flowchart LR
+  A["C++ workspace"] -->|colcon build| B["install/"]
+  B -->|ros4d pack| C["Bundle with one DDS backend"]
+  C -->|copy directory| D["Robot running ros4d run"]
+  D <-->|DDS| E["ROS 2 workstation"]
+```
 
-빌드 머신에는 Jazzy 개발 환경과 [빌드 도구](docs/build.md)가 필요하다. 저장소 루트에서 실행한다.
+## Try a working example
+
+Use a Jazzy Desktop build machine with CMake, Rust and Cargo (CI uses 1.90), binutils, libtinyxml2-dev and both DDS backends. See [build dependencies](docs/build.md) and the [CI setup](.github/workflows/checks.yml). Run from the repository root.
 
 ```bash
 cmake -S . -B build/release
 cmake --build build/release --parallel 3
-build/release/portable/rosd --version
-build/release/portable/rosd run ros4d_examples probe --domain 86
-build/release/portable/rosd launch ros4d_examples demo.launch.py --rmw fast --domain 86
+export PATH="$PWD/build/release/portable:$PATH"
+ros4d pack build/release/fixtures --dds cyclone --no-launch -o build/robot
+build/robot/ros4d pkg executables ros4d_examples
+build/robot/ros4d run ros4d_examples probe --rmw cyclone
 ```
 
-첫 예제가 성공하면 `PASS start=40 Reading=41 workers=2`가 출력된다. 기본 탐색 범위는 localhost다.
+Look for `PASS start=40 Reading=41 workers=2`. Transfer **all of build/robot** with symlinks preserved. The launcher alone cannot run the node.
 
-## 무엇을 복사해야 하나요?
+## Deploy your workspace
 
-| 빌드 결과 | 용도 |
-|---|---|
-| `build/release/runtime/` | 예제를 제외한 독립 실행 번들 |
-| `build/release/examples/` | 런타임 위에 추가할 예제와 테스트 데이터 |
-| `build/release/portable/` | 두 디렉터리를 합친 개발 및 통합 테스트용 번들 |
-
-파일을 옮길 때는 `cp -a` 또는 tar로 디렉터리 구조와 심볼릭 링크를 보존한다. 실행기 하나만 복사하면 노드와 DDS 라이브러리를 찾을 수 없다.
-
-## 검증과 패키징
+Start with a trusted Jazzy C++ workspace built using `colcon build`. Use the absolute path to the ROS4D CLI or keep it on PATH. Choose a new directory for each bundle.
 
 ```bash
-ctest --test-dir build/release --output-on-failure
-(cd build/release && cpack -G DEB)
-python3 tests/deb.py build/release 0.1.0
+ros4d pack ./install --dds fast -o robot
+./robot/ros4d pkg list
+./robot/ros4d pkg executables
+./robot/ros4d run my_robot controller --rmw fast --domain 31
 ```
 
-마지막 명령은 호스트 패키지를 변경하지 않고 임시 디렉터리에서 두 DEB를 검증한다. `ros4d`에는 런타임이 들어가고 `ros4d-examples`에는 동일 버전의 런타임을 사용하는 예제들이 들어간다.
+Replace the last two names with a package and executable from the listing. Launch files installed under the package share directory can be run with `./robot/ros4d launch my_robot bringup.launch.py --rmw fast`.
 
-| 패키지 | 역할 |
-|---|---|
-| `ros4d` | 기본 런타임과 Launch용 Python |
-| `ros4d-lean` | 호스트 Python 3.12를 사용하는 런타임 |
-| `ros4d-minimal` | 통신 벤치마크 전용 |
-| `ros4d-examples` | 같은 버전의 기본 또는 lean 런타임에 추가하는 예제 |
+Discovery defaults to localhost and domain 108. For peers on a trusted network, select `--discovery subnet`, match the domain, and check message types and QoS. Local tests cover bidirectional service calls with stock Jazzy on each matching backend. Cross-vendor and multi-machine communication remain unverified.
 
-세 런타임은 같은 파일 경로를 사용하므로 동시에 설치할 수 없다. 설치 전 위 표에서 하나를 선택한다.
+## Measured bundle sizes
 
-## 실행 명령
+| Backend | Run only | With Launch and Python |
+|---|---:|---:|
+| Cyclone DDS | 29.04 MB | 44.07 MB |
+| Fast DDS | 39.18 MB | 54.22 MB |
 
-기본 명령은 `rosd`다. DEB 설치 후 로그인 셸에서 `/etc/profile.d/ros4d.sh`를 읽을 때 기존 `ros2`가 없으면 대체 명령 경로를 PATH 끝에 추가한다. 서비스와 비로그인 셸에서는 `rosd`를 직접 사용한다.
+These are uncompressed directory sizes from `du -sb`, in decimal MB, for the same CMake-installed custom message example on Ubuntu 24.04 amd64. System package versions and application libraries affect the result. All four variants ran in an empty Docker container.
 
-`rosd run PACKAGE EXECUTABLE`은 번들의 `ros/lib` 또는 `launch/lib`에 등록된 실행 파일을 찾는다. 대체 `ros2`도 같은 명령 집합을 제공한다. ROS CLI 전체와 개발 SDK는 포함하지 않는다.
+```bash
+python3 tests/measure-bundles.py build/release
+# Also run each variant in an empty container using a local Docker daemon
+python3 tests/measure-bundles.py build/release --scratch
+```
 
-- [빌드 프로필과 테스트](docs/build.md)
-- [도메인과 Launch 설정](docs/launch.md)
-- [지원 범위와 한계](docs/compatibility.md)
-- [변경 사항](CHANGELOG.md)
-- [공개 전 확인 목록](docs/release.md)
+## What to check before deployment
+
+- The packer collects installed C++ executables, top-level shared libraries and package resources. Check the output for sensitive configuration. External libraries, plugins loaded at runtime and ABI compatibility need separate validation.
+- The standard build includes Python for Launch. The lean build uses host Python 3.12 for Launch. The minimal profile only runs the benchmark. General Python nodes, RViz, rosbag and the full ROS CLI are outside this preview.
+- `rosd` remains available as a compatibility alias. New settings use `~/.config/ros4d`. Existing `rosd` or `ross` configuration directories are reused when the new directory is absent.
+- Run `ctest --test-dir build/release --output-on-failure` before deployment. See [contributing](CONTRIBUTING.md) for package and profile checks.
+
+## License
+
+ROS4D source is licensed under [Apache-2.0](LICENSE). Bundled dependencies and your application retain their own licenses. Check third-party notices before distributing binaries. No public apt repository or binary release is available.

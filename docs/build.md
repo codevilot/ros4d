@@ -2,7 +2,7 @@
 
 검증 환경은 Ubuntu 24.04 amd64, ROS 2 Jazzy, Python 3.12다. ROS 설치 경로는 `-DROS_PREFIX=/opt/ros/jazzy`로 지정할 수 있다. 다른 배포판이나 CPU 아키텍처에는 라이브러리 목록과 동적 로더 검토가 필요하다.
 
-기본 도구는 CMake 3.20 이상, C++17 컴파일러, Rust와 Cargo, libtinyxml2-dev, binutils의 readelf, dpkg와 dpkg-deb, Git이다. 전체 검증에는 rustfmt와 Clippy가 필요하다. 예제를 빌드할 때는 ament_cmake, rosidl_default_generators, rclcpp, std_msgs, demo_nodes_cpp, examples_rclcpp_minimal_timer, intra_process_demo, action_tutorials_cpp, lifecycle이 필요하다.
+기본 도구는 CMake 3.20 이상, C++17 컴파일러, Rust와 Cargo (CI 기준 1.90.0), libtinyxml2-dev, binutils의 readelf, dpkg와 dpkg-deb, Git이다. 전체 검증에는 rustfmt와 Clippy가 필요하다. 예제를 빌드할 때는 ament_cmake, rosidl_default_generators, rclcpp, std_msgs, demo_nodes_cpp, examples_rclcpp_minimal_timer, intra_process_demo, action_tutorials_cpp, lifecycle이 필요하다.
 
 Jazzy의 두 RMW, TF2, 컴포넌트, Launch, launch_ros, launch_xml, launch_yaml, ros2launch와 시스템 Python의 lark, packaging, PyYAML을 사용한다. 실제 포함 파일은 `cmake/packaging/manifests/*.libs`와 `cmake/packaging/assemble.py`에서 확인한다. Cargo는 Cargo.lock에 지정된 libc 크레이트를 사용한다.
 
@@ -31,7 +31,7 @@ cmake --build build/lean
 python3 tests/verify.py build/check-01
 ```
 
-새 디렉터리에서 Rust 형식 및 정적 분석, 셸 구문, CMake 빌드, CTest, DEB 구성과 압축 해제, TF 통신, 예제 Launch, 로컬 벤치마크를 순서대로 수행한다. 캐시가 있으면 `CARGO_NET_OFFLINE=true`로 Cargo의 네트워크 접근을 끌 수 있다. 검증 도메인 82, 86, 87, 89, 92, 93, 108은 다른 테스트와 겹치지 않게 한다. 실로봇 연결은 필요하지 않다.
+새 디렉터리에서 Rust 형식 및 정적 분석, 셸 구문, CMake 빌드, CTest, DEB 구성과 압축 해제, TF 통신, 예제 Launch, 로컬 벤치마크를 순서대로 수행한다. 캐시가 있으면 `CARGO_NET_OFFLINE=true`로 Cargo의 네트워크 접근을 끌 수 있다. 검증 도메인 73~76, 82, 86, 87, 89, 92, 93, 108은 다른 테스트와 겹치지 않게 한다. 실로봇 연결은 필요하지 않다.
 
 `tests/benchmarks/measure.py`의 기본값은 로컬 호스트다. Docker 비교는 별도 선택 사항이다. `tests/benchmarks/measure-size.sh`는 Cyclone DDS 소스를 내려받아 재빌드하는 독립 실험이며 기본 검증에는 포함되지 않는다.
 
@@ -73,3 +73,7 @@ python3 tests/scratch.py build/release/portable
 이 선택 검사는 로컬 Docker 데몬에 임시 빈 이미지를 만든다. 네트워크가 없는 비루트 컨테이너에 standard 개발 번들만 읽기 전용으로 연결한다. 두 DDS에서 직접 실행과 Python Launch가 모두 예상한 probe 출력을 내는지 확인한다. 이미지 레지스트리를 사용하지 않으며 검사 후 임시 이미지를 제거한다.
 
 일반적인 ELF 프로그램의 인터프리터는 절대 경로로 지정된다. 빈 컨테이너에는 그 경로가 없을 수 있다. ROS4D는 app에 있는 실행 가능한 ELF 파일 이름과 일치하는 명령에 Jazzy의 launch-prefix와 launch-prefix-filter를 적용해 번들 로더를 사용한다. 명시적인 사용자 prefix가 있으면 사용자 설정을 우선한다. 따라서 사용자 prefix로 외부 도구를 실행할 경우에는 해당 도구와 로더가 따로 필요하다.
+
+## 통신 테스트 해석
+
+portable 테스트는 두 DDS에서 100개 메시지가 모두 도착하는지 검사한다. 이 검사에는 ROS4D_TEST_RELIABLE=1을 지정해 Reliable과 깊이 100을 사용한다. 별도 성능 측정인 tests/benchmarks/measure.py는 기존 Best Effort와 깊이 1을 유지한다. 이 설정에서 수신 개수는 시스템 부하에 영향을 받을 수 있다. interop 테스트는 같은 PC에 설치된 Jazzy와 번들의 서비스 클라이언트 및 서버 역할을 교대한다.

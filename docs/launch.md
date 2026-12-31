@@ -5,15 +5,15 @@
 ```bash
 export ROS4D_SOURCE="$PWD/build/release/portable"
 # 개발 중 실행 계획만 만들기
-"$ROS4D_SOURCE/rosd" freeze demo.rosd examples/ros4d_examples/demo.launch.py start:=50
-"$ROS4D_SOURCE/rosd" launch demo.rosd --domain 86 --rmw cyclone
+"$ROS4D_SOURCE/ros4d" freeze demo.ros4d examples/ros4d_examples/demo.launch.py start:=50
+"$ROS4D_SOURCE/ros4d" launch demo.ros4d --domain 86 --rmw cyclone
 
 # 단일 DDS, 실행 계획과 필요한 노드만 포함하는 압축본 생성
 ./cmake/packaging/pack-plan.sh robot.tar.gz examples/ros4d_examples/pair.launch.xml
 # Fast DDS를 선택할 때는 ROS4D_RMW=fast를 지정한다.
 mkdir robot
 tar -C robot -xzf robot.tar.gz
-(cd robot && ./rosd launch start.rosd --domain 86)
+(cd robot && ./ros4d launch start.ros4d --domain 86)
 ```
 
 대상은 Linux x86-64 환경이며 run-plan은 Rust 실행기를 사용한다. 실행 계획은 디렉터리 전체가 한 단위다. 각 노드의 argv와 ROS 파라미터 YAML을 저장하므로 비밀값과 빌드 머신의 경로가 포함되지 않았는지 배포 전에 확인한다. 도메인은 실행 시 바꿀 수 있다. launch 인자와 조건은 빌드 시 확정되며 변경하려면 다시 변환한다.
@@ -26,12 +26,12 @@ tar -C robot -xzf robot.tar.gz
 ## Cyclone DDS 설정 전환
 
 ```bash
-"$ROS4D_SOURCE/rosd" context add robot-a --dds-config examples/configs/robot-a.xml
-"$ROS4D_SOURCE/rosd" use robot-a
-"$ROS4D_SOURCE/rosd" run probe
-"$ROS4D_SOURCE/rosd" launch ros4d_examples demo.launch.py --tag bench
-"$ROS4D_SOURCE/rosd" run probe --dds-xml '<CycloneDDS><Domain Id="86"><Discovery><Tag>robot-a</Tag></Discovery></Domain></CycloneDDS>'
-"$ROS4D_SOURCE/rosd" run probe --no-dds-config --domain 87
+"$ROS4D_SOURCE/ros4d" context add robot-a --dds-config examples/configs/robot-a.xml
+"$ROS4D_SOURCE/ros4d" use robot-a
+"$ROS4D_SOURCE/ros4d" run probe
+"$ROS4D_SOURCE/ros4d" launch ros4d_examples demo.launch.py --tag bench
+"$ROS4D_SOURCE/ros4d" run probe --dds-xml '<CycloneDDS><Domain Id="86"><Discovery><Tag>robot-a</Tag></Discovery></Domain></CycloneDDS>'
+"$ROS4D_SOURCE/ros4d" run probe --no-dds-config --domain 87
 ```
 
 - 파일 경로는 등록 시 절대 경로로 저장하고 실행할 때마다 읽는다. 이미 실행 중인 노드는 재시작해야 한다. XML 문자열은 프로파일에 직접 저장하므로 비밀값은 넣지 않는다.
@@ -43,9 +43,9 @@ tar -C robot -xzf robot.tar.gz
 ## 이벤트 테스트와 동적 Python
 
 ```bash
-"$ROS4D_SOURCE/rosd" freeze events.rosd examples/ros4d_examples/events.launch.py
-"$ROS4D_SOURCE/rosd" launch events.rosd --domain 86
-ROSS_READING=81 "$ROS4D_SOURCE/rosd" launch ros4d_examples dynamic.launch.py --domain 86
+"$ROS4D_SOURCE/ros4d" freeze events.ros4d examples/ros4d_examples/events.launch.py
+"$ROS4D_SOURCE/ros4d" launch events.ros4d --domain 86
+ROSS_READING=81 "$ROS4D_SOURCE/ros4d" launch ros4d_examples dynamic.launch.py --domain 86
 ```
 
 이벤트 예제는 0.4초 지연 후 첫 노드를 시작하고, 시작 이벤트로 두 번째 노드를 띄운다. 첫 노드가 종료되면 0.3초 뒤 세 번째 노드가 시작되고, 0.2초 간격으로 한 번 재시작한다. 변환 시 trusted Python만 사용한다. generate_launch_description에서 직접 조회한 값은 변환 시 고정된다.
