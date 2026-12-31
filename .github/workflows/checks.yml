@@ -27,9 +27,18 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake cargo libtinyxml2-dev \
+          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates libtinyxml2-dev \
             ros-jazzy-rmw-cyclonedds-cpp ros-jazzy-rmw-fastrtps-cpp ros-jazzy-examples-rclcpp-minimal-timer \
             ros-jazzy-intra-process-demo ros-jazzy-action-tutorials-cpp ros-jazzy-lifecycle
+      - name: Install Rust with Cargo.lock v4 support
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.90.0"
+      - name: Check the locked Rust dependencies
+        run: |
+          rustc --version
+          cargo --version
+          cargo fetch --locked
       - name: Build and test
         run: |
           cmake -S . -B build/ci
