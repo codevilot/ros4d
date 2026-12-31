@@ -6,6 +6,7 @@ use std::{
 };
 mod packages;
 mod profile;
+mod shared;
 use profile::{save, Profile};
 #[path = "../launch/plan.rs"]
 mod plan;
@@ -44,12 +45,14 @@ fn dispatch() -> Result<()> {
     let argv0 = PathBuf::from(args.next().unwrap_or_default());
     let args: Vec<_> = args.collect();
     match argv0.file_name().and_then(|s| s.to_str()) {
-        Some("run" | "run-portable") => runtime::run(base, &args),
+        Some("run" | "run-portable") => runtime::run(base, &args, None),
         Some("run-plan") => plan::run(base, &args),
         _ => cli(base, &args),
     }
 }
 fn cli(base: &Path, args: &[String]) -> Result<()> {
+    let (bundle, args) = shared::Bundle::parse(base, args)?;
+    let app_base = bundle.as_ref().map_or(base, |b| b.root.as_path());
     let cfg = PathBuf::from(setting(
         "XDG_CONFIG_HOME",
         &format!("{}/.config", setting("HOME", "/tmp")),
@@ -68,11 +71,15 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
     let mode = it.next().unwrap_or("");
     let mut add = false;
     let app = match mode {
-        "pkg" => return packages::list(base, &args[1..]),
+        "pkg" => return packages::list(app_base, &args[1..]),
+        "check" if bundle.is_some() && args.len() == 1 => {
+            return runtime::check(base, bundle.as_ref().unwrap());
+        }
         "pack" => {
             return Err(Command::new("/usr/bin/python3")
                 .args(["-I", "-B", "-c", include_str!("pack.py")])
                 .arg(base)
+                .arg(env!("CARGO_PKG_VERSION"))
                 .args(&args[1..])
                 .exec()
                 .into());
@@ -125,17 +132,18 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
         "run" => {
             let name = it.next().ok_or("Expected app or package")?;
             check_name(name)?;
-            if base.join("app").join(name).is_file()
+            if app_base.join("app").join(name).is_file()
                 && it.clone().next().is_none_or(|v| v.starts_with("-"))
             {
                 name
             } else {
                 let exe = it.next().ok_or_else(|| format!("Missing app: {name}"))?;
                 check_name(exe)?;
-                let target = base.join("app").join(exe);
+                let target = app_base.join("app").join(exe);
                 if !target.is_file()
                     || !["ros", "launch"].iter().any(|prefix| {
-                        base.join(prefix)
+                        app_base
+                            .join(prefix)
                             .join("lib")
                             .join(name)
                             .join(exe)
@@ -245,6 +253,12 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
     if let Some(v) = discovery {
         p.scope = v.into()
     }
+    if let Some(b) = &bundle {
+        if middleware.is_some_and(|kind| kind != b.dds) {
+            return Err(format!("This bundle requires --rmw {}", b.dds).into());
+        }
+        p.rmw.clone_from(&b.dds);
+    }
     let saved = p.domain.clone();
     let uri = p.resolve(base)?;
     if add {
@@ -273,11 +287,23 @@ fn cli(base: &Path, args: &[String]) -> Result<()> {
             }
             entry = "run-plan";
         }
+        if let Some(b) = &bundle {
+            if entry != "run" || !b.launch {
+                return Err(
+                    "Shared bundles require dynamic Launch and packing without --no-launch".into(),
+                );
+            }
+        }
         if entry == "run" && (rest.is_empty() || !base.join("launch/launch-runner.py").is_file()) {
             return Err("Expected Launch bundle and a launch file".into());
         }
-    } else if !base.join("app").join(app).is_file() {
+    } else if !app_base.join("app").join(app).is_file() {
         return Err(format!("Missing app: {app}").into());
+    }
+    if let Some(b) = bundle {
+        let mut internal = vec![p.rmw.clone(), "--app".into(), app.to_string()];
+        internal.extend(rest.into_iter().map(str::to_owned));
+        return runtime::run(base, &internal, Some((&b, &p, &uri)));
     }
     let mut cmd = Command::new(base.join(entry));
     cmd.env("ROSS_CYCLONE_URI", uri)

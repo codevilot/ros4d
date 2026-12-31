@@ -1,7 +1,8 @@
 ros4d --version
 ros4d pkg list
 ros4d pkg executables [PACKAGE]
-ros4d pack INSTALL --dds cyclone|fast [-o DIRECTORY] [--no-launch]
+ros4d pack INSTALL --dds cyclone|fast [-o DIRECTORY] [--no-launch] [--shared [--require-lib SONAME]...]
+ros4d --bundle DIR [--lib-dir ABSOLUTE_PATH] check | run | launch | pkg
 ros4d context add NAME [--domain N] [--rmw cyclone|fast] [--discovery localhost|subnet|system_default]
 DDS options for context add, run and launch:
   --dds-config FILE | --dds-xml XML | --tag NAME | --no-dds-config

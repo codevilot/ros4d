@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -71,6 +72,11 @@ def overlay(prefix, root, dds):
 
 
 def pack(base, args):
+    if args.require_lib and not args.shared:
+        raise ValueError('--require-lib requires --shared')
+    for name in args.require_lib:
+        if not re.fullmatch(r'lib[A-Za-z0-9_.+-]+[.]so(?:[.][0-9]+)*', name):
+            raise ValueError(f'Expected a library filename, got {name!r}')
     source = args.install.resolve(strict=True)
     out = args.output.absolute()
     if out.exists() or out.is_symlink():
@@ -85,6 +91,7 @@ def pack(base, args):
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         root = Path(tmp) / 'bundle'
+        runtime_files = set()
         for entry in manifest.read_text().splitlines():
             path = Path(entry)
             if path.is_absolute() or '..' in path.parts:
@@ -93,12 +100,22 @@ def pack(base, args):
                 continue
             if args.no_launch and path.parts[0] == 'launch':
                 continue
+            runtime_files.add(path)
+            if args.shared:
+                continue
             dest = root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(base / path, dest, follow_symlinks=False)
         apps = [app for prefix in prefixes for app in overlay(prefix, root, args.dds)]
         if not apps:
             raise ValueError('No C++ executables found under lib/<package>')
+        if args.shared:
+            for lib in (root / 'ros').glob('*.so*'):
+                if any(Path(folder, lib.name) in runtime_files for folder in (args.dds, 'ros', 'system')):
+                    raise ValueError(f'Runtime library conflict: {lib.name}')
+            mode = 'run' if args.no_launch else 'launch'
+            meta = [sys.argv[2], args.dds, mode, *sorted(set(args.require_lib))]
+            (root / 'ros4d.shared').write_text(' '.join(meta) + '\n')
         for dispatch in (root / 'ros').glob('lib*__rosidl_typesupport_cpp.so'):
             stem = dispatch.name.removesuffix('cpp.so')
             backend = 'fastrtps_cpp.so' if args.dds == 'fast' else 'introspection_cpp.so'
@@ -107,23 +124,39 @@ def pack(base, args):
         for file in sorted(root.rglob('*')):
             if file.is_symlink():
                 file.resolve(strict=True).relative_to(root.resolve())
+        external = set(args.require_lib)
         for file in list((root / 'app').iterdir()) + list((root / 'ros').glob('*.so*')):
             info = subprocess.check_output(['/usr/bin/readelf', '-dW', file],
                                            env={'LC_ALL': 'C'}, text=True)
             for dep in re.findall(r'\(NEEDED\).*?\[(.*?)\]', info):
-                if '/' in dep or not any((root / d / dep).is_file() for d in (args.dds, 'ros', 'system')):
+                if '/' in dep:
+                    raise ValueError(f'{file.name} has a non-portable dependency: {dep}')
+                if not any((root / d / dep).is_file() or Path(d, dep) in runtime_files
+                           for d in (args.dds, 'ros', 'system')):
+                    if args.shared:
+                        external.add(dep)
+                        continue
                     raise ValueError(f'{file.name} needs missing library {dep}')
+        if args.shared:
+            if external:
+                print('Required from target:', ', '.join(sorted(external)), file=sys.stderr)
         root.rename(out)
+        if args.shared:
+            print(shlex.join(['ros4d', '--bundle', str(out), 'check']))
     for pkg, name in apps:
-        print(out / 'ros4d', 'run', pkg, name, '--rmw', args.dds)
+        cli = ['ros4d', '--bundle', str(out)] if args.shared else [str(out / 'ros4d')]
+        print(shlex.join([*cli, 'run', pkg, name, '--rmw', args.dds]))
 
 
 parser = argparse.ArgumentParser(prog='ros4d pack', description=__doc__)
+parser.add_argument('--require-lib', action='append', default=[], metavar='SONAME',
+                    help='require a dynamically loaded plugin in shared mode (repeatable)')
+parser.add_argument('--shared', action='store_true', help='store only the application and use the target ROS4D runtime')
 parser.add_argument('--no-launch', action='store_true', help='omit Launch and its Python runtime')
 parser.add_argument('install', type=Path)
 parser.add_argument('--dds', choices=['cyclone', 'fast'], required=True)
 parser.add_argument('-o', '--output', type=Path, default=Path('ros4d-bundle'))
 try:
-    pack(Path(sys.argv[1]), parser.parse_args(sys.argv[2:]))
+    pack(Path(sys.argv[1]), parser.parse_args(sys.argv[3:]))
 except (OSError, ValueError, subprocess.CalledProcessError) as error:
     parser.error(str(error))

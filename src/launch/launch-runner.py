@@ -45,14 +45,16 @@ if not path.is_file():
 # matching executable basenames, leaving user-specified prefixes alone.
 if not any(a.startswith(('launch-prefix:=', 'launch-prefix-filter:=')) for a in args):
     apps = []
-    for executable in sorted((prefix.parent / 'app').iterdir()):
+    shared_app = os.environ.pop('ROS4D_SHARED_APP', None)
+    app_dir = Path(shared_app) if shared_app else prefix.parent / 'app'
+    for executable in sorted(app_dir.iterdir()):
         if executable.is_file() and os.access(executable, os.X_OK):
             with executable.open('rb') as stream:
                 if stream.read(4) == b'\x7fELF':
                     apps.append(re.escape(executable.name))
     if apps:
         loader = str(prefix.parent / 'system/ld-linux-x86-64.so.2')
-        command = shlex.join([loader, '--inhibit-cache', '--library-path',
+        command = shlex.join([loader, *([] if shared_app else ['--inhibit-cache']), '--library-path',
                               os.environ['LD_LIBRARY_PATH']])
         args += ['launch-prefix:=' + command, 'launch-prefix-filter:=^(?:' + '|'.join(apps) + ')$']
 
