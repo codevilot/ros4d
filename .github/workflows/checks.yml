@@ -1,0 +1,53 @@
+name: Local bundle checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --release --locked
+          target/release/ros4d pack --help
+          python3 -B tests/staging.py
+          python3 -B tests/release_metadata.py
+          for script in tests/*.sh tests/*/*.sh tests/*/*/*.sh cmake/packaging/*.sh; do bash -n "$script"; done
+  jazzy:
+    runs-on: ubuntu-24.04
+    container: osrf/ros:jazzy-desktop
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates libtinyxml2-dev apt-utils gnupg \
+            ros-jazzy-rmw-cyclonedds-cpp ros-jazzy-rmw-fastrtps-cpp ros-jazzy-examples-rclcpp-minimal-timer \
+            ros-jazzy-intra-process-demo ros-jazzy-action-tutorials-cpp ros-jazzy-lifecycle
+      - name: Install Rust with Cargo.lock v4 support
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.90.0"
+      - name: Check the locked Rust dependencies
+        run: |
+          rustc --version
+          cargo --version
+          cargo fetch --locked
+      - name: Build and test
+        run: |
+          cmake -S . -B build/ci
+          cmake --build build/ci --parallel 3
+          ctest --test-dir build/ci --output-on-failure
+      - name: Check bundles and local package installation
+        run: |
+          python3 tests/measure-bundles.py build/ci
+          (cd build/ci && cpack -G DEB)
+          python3 tests/deb.py build/ci "$(build/ci/portable/ros4d --version | cut -d' ' -f2)"
+          bash tests/apt.sh build/ci

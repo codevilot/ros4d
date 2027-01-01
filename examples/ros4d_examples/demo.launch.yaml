@@ -1,0 +1,8 @@
+launch:
+  - node:
+      pkg: ros4d_examples
+      exec: probe
+      output: screen
+      param:
+        - name: start
+          value: 52

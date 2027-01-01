@@ -1,0 +1,143 @@
+#!/usr/bin/python3 -I
+"""Build a custom ROS4D Debian package. Only --install invokes APT."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+BUILD = Path(__file__).resolve().parent
+VERSION = '@PROJECT_VERSION@'
+DDS = {'cyclone': 'Cyclone DDS', 'fast': 'Fast DDS', 'both': 'Both'}
+LAUNCH = {'none': 'Disabled', 'host': 'Use system Python 3.12',
+          'bundled': 'Include Python 3.12 for Launch'}
+
+
+def choose(title, choices):
+    print('\n' + title)
+    for number, label in enumerate(choices.values(), 1):
+        print(f'  {number}. {label}')
+    while True:
+        answer = input('Choose [1]: ').strip().lower() or '1'
+        for number, key in enumerate(choices, 1):
+            if answer in (str(number), key):
+                return key
+        print('Please select one of the listed options.')
+
+
+def stage(root, args):
+    prefix = root / 'usr/lib/ros4d'
+    manifest = []
+    for layer in (['runtime', 'examples'] if args.examples else ['runtime']):
+        source = BUILD / layer
+        for item in sorted(source.rglob('*')):
+            if not item.is_symlink() and not item.is_file():
+                continue
+            path = item.relative_to(source)
+            group = path.parts[0]
+            if path.name == 'runtime.list':
+                continue
+            if group in ('cyclone', 'fast') and args.dds not in ('both', group):
+                continue
+            if group == 'launch':
+                if layer == 'examples' and args.launch == 'none':
+                    # Keep the C++ probe discoverable without any Launch files.
+                    if path.parts[1] != 'lib' and 'ament_index' not in path.parts:
+                        continue
+                    path = Path('ros', *path.parts[1:])
+                elif args.launch == 'none':
+                    continue
+                elif layer == 'runtime' and args.launch == 'host' and path.parts[1] in (
+                        'bin', 'lib', 'LICENSE.txt'):
+                    continue
+            dest = prefix / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, dest, follow_symlinks=False)
+            if layer == 'runtime':
+                manifest.append(str(path))
+    (prefix / 'runtime.list').write_text('\n'.join(manifest) + '\n')
+    (root / 'usr/bin').mkdir()
+    for cli in ('ros4d', 'rosd'):
+        (root / 'usr/bin' / cli).symlink_to('../lib/ros4d/run')
+    (root / 'etc/profile.d').mkdir(parents=True)
+    shutil.copyfile(BUILD / 'ros4d.sh', root / 'etc/profile.d/ros4d.sh')
+    for link in root.rglob('*'):
+        if link.is_symlink():
+            link.resolve(strict=True).relative_to(root)
+    size = sum(p.lstat().st_size for p in root.rglob('*'))
+    control = root / 'DEBIAN'
+    control.mkdir()
+    depends = 'Depends: python3.12\n' if args.launch == 'host' else ''
+    (control / 'control').write_text(
+        f'Package: ros4d-custom\nVersion: {VERSION}\nArchitecture: amd64\n'
+        'Maintainer: codevilot <18400730+codevilot@users.noreply.github.com>\n'
+        'Conflicts: ros4d, ros4d-lean, ros4d-minimal, ros4d-examples\n'
+        f'{depends}Installed-Size: {(size + 1023) // 1024}\n'
+        f'Description: ROS4D with {args.dds} DDS, Launch {args.launch}, examples {args.examples}\n')
+    (control / 'conffiles').write_text('/etc/profile.d/ros4d.sh\n')
+    return size
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--dds', choices=DDS, help='omit to open the English menu')
+    parser.add_argument('--launch', choices=LAUNCH, help='default: none')
+    parser.add_argument('--examples', action='store_true')
+    parser.add_argument('--install', action='store_true', help='install with APT after building')
+    parser.add_argument('--dry-run', action='store_true', help='show size without saving or installing')
+    parser.add_argument('-o', '--output', type=Path, help='new .deb file')
+    args = parser.parse_args()
+    if not (BUILD / 'runtime/launch/bin/python3.12').is_file():
+        parser.error('Build the standard profile first.')
+    examples_available = (BUILD / 'examples/app/probe').is_file()
+    interactive = args.dds is None
+    if interactive:
+        print(f'Welcome to ROS4D {VERSION}\nC++ runtime included')
+        args.dds = choose('Select a DDS backend', DDS)
+        args.launch = args.launch or choose('Select Launch support', LAUNCH)
+        if examples_available and not args.examples:
+            args.examples = choose('Include examples?', {'no': 'No', 'yes': 'Yes'}) == 'yes'
+    args.launch = args.launch or 'none'
+    if args.examples and not examples_available:
+        parser.error('Rebuild with ROS4D_EXAMPLES=ON to include examples.')
+    suffix = '-examples' if args.examples else ''
+    out = (args.output or BUILD / 'custom' /
+           f'ros4d-custom_{VERSION}_{args.dds}-{args.launch}{suffix}_amd64.deb').absolute()
+    if out.suffix != '.deb':
+        parser.error('Output must end with .deb')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / 'package'
+        size = stage(root, args)
+        print(f'\nDDS: {DDS[args.dds]}\nLaunch: {LAUNCH[args.launch]}\n'
+              f'Examples: {"Yes" if args.examples else "No"}\n'
+              f'Estimated payload: {size / 1e6:.2f} MB (excluding host dependencies)')
+        if args.dry_run:
+            return
+        if out.exists() or out.is_symlink():
+            parser.error(f'Output already exists: {out}')
+        if interactive:
+            action = 'Build and install' if args.install else 'Build'
+            if input(f'{action} this package? [y/N] ').strip().lower() not in ('y', 'yes'):
+                print('Cancelled.')
+                return
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=out.parent) as work:
+            deb = Path(work) / 'custom.deb'
+            subprocess.run(['dpkg-deb', '--root-owner-group', '-Zzstd', '-z3', '--build', root, deb],
+                           check=True, stdout=subprocess.DEVNULL)
+            os.link(deb, out)
+    print(f'Built {out}', flush=True)
+    if args.install:
+        cmd = ['apt-get', '--no-remove', '--reinstall', 'install', str(out)]
+        subprocess.run(cmd if os.geteuid() == 0 else ['sudo', *cmd], check=True)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit('Cancelled.')
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))

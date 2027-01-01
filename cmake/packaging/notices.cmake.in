@@ -1,0 +1,9 @@
+# Generate the report only in the DEB staging area, outside portable bundles.
+if(CMAKE_INSTALL_COMPONENT STREQUAL "runtime")
+  set(doc "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/share/doc/@runtime_name@")
+  file(MAKE_DIRECTORY "${doc}")
+  configure_file("@ROOT@/LICENSE" "${doc}/copyright" COPYONLY)
+  execute_process(COMMAND "@PYTHON@" -I -B "@ROOT@/cmake/packaging/inventory.py"
+    "@OUT@" "${doc}/inventory" --ros-prefix "@ROS_PREFIX@"
+    COMMAND_ERROR_IS_FATAL ANY)
+endif()
